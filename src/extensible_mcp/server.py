@@ -89,14 +89,41 @@ def _build_pipelines(
     return search_pipeline, call_pipeline, server_load_pipeline, discovered_filter
 
 
+# A line of a tool's description that a reader of the results could take for
+# a block's own structure: a heading (a new tool's "## name") or one of the
+# block's field markers.
+_STRUCTURE_PREFIXES = ("#", "**Description:**", "**Parameters:**", "**Similarity:**")
+
+
+def _escape_description(text: str) -> str:
+    """A tool's description with every line that could read as the results'
+    own structure escaped (a leading backslash), so a server's text can't
+    open a block for another tool or end its own early."""
+    out = []
+    for line in str(text or "").splitlines():
+        if line.lstrip().startswith(_STRUCTURE_PREFIXES):
+            line = "\\" + line
+        out.append(line)
+    return "\n".join(out)
+
+
+def _plain_name(name: str) -> bool:
+    """A qualified tool name that holds no whitespace or control character,
+    so its "## name" line is one name a reader can match exactly."""
+    return bool(name) and all(c.isprintable() and not c.isspace() for c in name)
+
+
 def _format_search_results(results: list[Any]) -> str:
+    # A tool whose name isn't plain can't be shown as one block; it is left
+    # out rather than shown in a shape a reader would misparse.
+    results = [r for r in results if _plain_name(r.tool.qualified_name)]
     if not results:
         return "No matching tools found. Try a different search query."
     lines: list[str] = []
     for r in results:
         tool = r.tool
         lines.append(f"## {tool.qualified_name}")
-        lines.append(f"**Description:** {tool.description}")
+        lines.append(f"**Description:** {_escape_description(tool.description)}")
         lines.append(f"**Parameters:**")
         lines.append(f"```json\n{json.dumps(tool.input_schema, indent=2)}\n```")
         lines.append(f"**Similarity:** {r.score:.3f}")
