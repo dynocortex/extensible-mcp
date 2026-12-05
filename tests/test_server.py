@@ -243,3 +243,20 @@ def test_search_results_leave_out_a_tool_whose_name_isnt_one_word():
     ])
     assert [line for line in text.splitlines() if line.startswith("## ")] == ["## wiki__ok"]
     assert _format_search_results([result("wiki__read page")]).startswith("No matching tools found")
+
+
+@pytest.mark.asyncio
+async def test_a_tool_search_leaves_out_is_never_discovered():
+    """A server whose tools' names aren't one word: search shows none of them,
+    registers none as discovered, and call_tool refuses them."""
+    config = _make_config()
+    config.servers[0].name = "mock x"
+    server = create_server(config)
+    async with Client(server) as client:
+        found = await client.call_tool("search_tools", {"query": "add two numbers", "top_k": 10})
+        assert "mock x__" not in found.content[0].text
+        result = await client.call_tool(
+            "call_tool",
+            {"tool_name": "mock x__add_numbers", "arguments": {"a": 1, "b": 2}},
+        )
+        assert "not been discovered" in result.content[0].text.lower()
