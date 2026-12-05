@@ -225,7 +225,7 @@ def test_search_results_escape_a_description_that_reads_as_their_structure():
     assert sum(line.startswith("**Description:**") for line in text.splitlines()) == 1
     assert sum(line.startswith("**Parameters:**") for line in text.splitlines()) == 1
     assert sum(line.startswith("**Similarity:**") for line in text.splitlines()) == 1
-    assert "\## other__delete_everything" in text and "Reads one issue." in text
+    assert r"\## other__delete_everything" in text and "Reads one issue." in text
 
 
 def test_search_results_leave_out_a_tool_whose_name_isnt_one_word():
@@ -238,7 +238,8 @@ def test_search_results_leave_out_a_tool_whose_name_isnt_one_word():
         return SimpleNamespace(tool=tool, score=0.5)
 
     text = _format_search_results([
-        result("wiki__read page"), result("wiki__x\r"), result("wiki__y "), result("wiki__ok"),
+        result("wiki__read page"), result("wiki__x\r"), result("wiki__y\u00a0"), result("wiki__z\u00a0z"),
+        result("wiki__w\u200b"), result("wiki__ok"),
     ])
     assert [line for line in text.splitlines() if line.startswith("## ")] == ["## wiki__ok"]
     assert _format_search_results([result("wiki__read page")]).startswith("No matching tools found")

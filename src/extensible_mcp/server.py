@@ -239,6 +239,9 @@ def create_server(
         discovered_filter: DiscoveredToolsFilter = ctx.lifespan_context["discovered_filter"]
         results = vs.search(query, top_k=top_k)
         results = pipeline.apply(results, query)
+        # Only what the results show is discovered: a tool left out for its
+        # name stays undiscovered, so call_tool can't reach it either.
+        results = [r for r in results if _plain_name(r.tool.qualified_name)]
         discovered_filter.register([r.tool.qualified_name for r in results])
         return _format_search_results(results)
 
