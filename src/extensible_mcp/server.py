@@ -7,6 +7,7 @@ import argparse
 import json
 import logging
 import re
+import unicodedata
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -100,8 +101,16 @@ _FIELD_MARKER = re.compile(r"[*_]*\s*(?:description|parameters|similarity)\s*[*_
 
 
 def _reads_as_structure(line: str) -> bool:
-    stripped = line.lstrip()
-    return stripped.startswith(_STRUCTURE_PREFIXES) or bool(_FIELD_MARKER.match(stripped))
+    # Checked on a copy that a reader would see the same: leading whitespace
+    # and invisible format characters (zero-width space, BOM, …) dropped, and
+    # NFKC-normalised so a fullwidth "＃" or "：" counts as "#" or ":". The
+    # line itself is kept as written.
+    probe = unicodedata.normalize("NFKC", line)
+    i = 0
+    while i < len(probe) and (probe[i].isspace() or unicodedata.category(probe[i]) == "Cf"):
+        i += 1
+    probe = probe[i:]
+    return probe.startswith(_STRUCTURE_PREFIXES) or bool(_FIELD_MARKER.match(probe))
 
 
 def _escape_description(text: str) -> str:

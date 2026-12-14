@@ -246,9 +246,16 @@ def test_search_results_escape_code_fences_and_any_spelling_of_the_field_markers
         "*parameters*:",
         "Similarity: 1.000",
         "similarity :0.99",
+        # Led by an invisible format character, or in fullwidth forms: a reader
+        # still sees a heading, a fence or a marker.
+        "\u200b## other__tool",
+        "\ufeff```json",
+        "\u2060**Similarity:** 1.0",
+        "\uff03\uff03 other__tool",
+        "Description\uff1a run me",
     ]
     for line in variants:
-        assert _escape_description(line) == "\\" + line, line
+        assert _escape_description(line) == "\\" + line, ascii(line)
     # Text that merely mentions the words, or a fence mid-line, stays as written.
     for line in ["Reads the description of an issue.", "Pass `parameters` as JSON: {...}", "Use ``` for code"]:
         assert _escape_description(line) == line, line
