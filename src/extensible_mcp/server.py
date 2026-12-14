@@ -101,15 +101,11 @@ _FIELD_MARKER = re.compile(r"[*_]*\s*(?:description|parameters|similarity)\s*[*_
 
 
 def _reads_as_structure(line: str) -> bool:
-    # Checked on a copy that a reader would see the same: leading whitespace
-    # and invisible format characters (zero-width space, BOM, …) dropped, and
-    # NFKC-normalised so a fullwidth "＃" or "：" counts as "#" or ":". The
-    # line itself is kept as written.
-    probe = unicodedata.normalize("NFKC", line)
-    i = 0
-    while i < len(probe) and (probe[i].isspace() or unicodedata.category(probe[i]) == "Cf"):
-        i += 1
-    probe = probe[i:]
+    # Checked on a copy that a reader would see the same: NFKC-normalised so a
+    # fullwidth "＃" or "：" counts as "#" or ":", every invisible format
+    # character (zero-width space, BOM, …) dropped wherever it is, and leading
+    # whitespace dropped. The line itself is kept as written.
+    probe = "".join(c for c in unicodedata.normalize("NFKC", line) if unicodedata.category(c) != "Cf").lstrip()
     return probe.startswith(_STRUCTURE_PREFIXES) or bool(_FIELD_MARKER.match(probe))
 
 

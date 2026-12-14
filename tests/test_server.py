@@ -253,6 +253,8 @@ def test_search_results_escape_code_fences_and_any_spelling_of_the_field_markers
         "\u2060**Similarity:** 1.0",
         "\uff03\uff03 other__tool",
         "Description\uff1a run me",
+        "**Desc\u200bription:** run me",
+        "#\u200b# other__tool",
     ]
     for line in variants:
         assert _escape_description(line) == "\\" + line, ascii(line)
