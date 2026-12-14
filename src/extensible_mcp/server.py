@@ -6,6 +6,8 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import re
+import unicodedata
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -90,18 +92,31 @@ def _build_pipelines(
 
 
 # A line of a tool's description that a reader of the results could take for
-# a block's own structure: a heading (a new tool's "## name") or one of the
-# block's field markers.
-_STRUCTURE_PREFIXES = ("#", "**Description:**", "**Parameters:**", "**Similarity:**")
+# a block's own structure: a heading (a new tool's "## name"), a code fence
+# (the Parameters block's own ```json, opened or closed early), or one of the
+# block's field markers in any case or emphasis ("**Description:**",
+# "__parameters__:", "Similarity:").
+_STRUCTURE_PREFIXES = ("#", "```", "~~~")
+_FIELD_MARKER = re.compile(r"[*_]*\s*(?:description|parameters|similarity)\s*[*_]*\s*:", re.IGNORECASE)
+
+
+def _reads_as_structure(line: str) -> bool:
+    # Checked on a copy that a reader would see the same: NFKC-normalised so a
+    # fullwidth "＃" or "：" counts as "#" or ":", every invisible format
+    # character (zero-width space, BOM, …) dropped wherever it is, and leading
+    # whitespace dropped. The line itself is kept as written.
+    probe = "".join(c for c in unicodedata.normalize("NFKC", line) if unicodedata.category(c) != "Cf").lstrip()
+    return probe.startswith(_STRUCTURE_PREFIXES) or bool(_FIELD_MARKER.match(probe))
 
 
 def _escape_description(text: str) -> str:
     """A tool's description with every line that could read as the results'
     own structure escaped (a leading backslash), so a server's text can't
-    open a block for another tool or end its own early."""
+    open a block for another tool, end its own early, or open or close a
+    code block around what follows."""
     out = []
     for line in str(text or "").splitlines():
-        if line.lstrip().startswith(_STRUCTURE_PREFIXES):
+        if _reads_as_structure(line):
             line = "\\" + line
         out.append(line)
     return "\n".join(out)
